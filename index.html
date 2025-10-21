@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Lamp Pull-to-Light — Hot Pink</title>
+<style>
+  :root{
+    --bg:#0b0f14;
+    --panel:#0f1114;
+    --pink:#ff3da8; /* hot pink */
+    --pink-soft: rgba(255,61,168,0.14);
+    --lamp-dark:#2b2f35;
+    --lamp-mid:#9ea6ad;
+    --lamp-light:#e8ebee;
+    --glass:#f0f3f5;
+  }
+  *{box-sizing:border-box;font-family: "Tajawal", "Almarai", system-ui, sans-serif}
+  body{margin:0;min-height:100vh;background:linear-gradient(180deg,var(--bg),#071018);display:flex;align-items:center;justify-content:center;padding:30px;color:#fff}
+
+  .stage{width:100%;max-width:1100px;display:flex;gap:40px;align-items:center;justify-content:center}
+  @media (max-width:900px){.stage{flex-direction:column}}
+
+  /* left: lamp area */
+  .lamp-area{width:460px;height:420px;display:flex;align-items:center;justify-content:center;position:relative}
+  .lamp-wrapper{position:relative;width:260px;height:320px;display:flex;align-items:flex-start;justify-content:center}
+
+  /* SVG container scales nicely */
+  svg{width:260px;height:320px;display:block;overflow:visible}
+
+  /* cord knob: absolute to allow drag */
+  .cord-knob{
+    position:absolute;left:calc(50% + 70px);top:110px;transform:translateX(-50%);
+    width:20px;height:20px;border-radius:50%;background:linear-gradient(180deg,#ffd6f0,#ff9ad1);
+    box-shadow:0 6px 18px rgba(255,61,168,0.2);cursor:grab;display:flex;align-items:center;justify-content:center;
+    z-index:30;
+    touch-action:none;
+  }
+  .cord-knob:active{cursor:grabbing}
+
+  /* cord line drawn with svg path but we additionally allow a pseudo pulling effect via transform of knob & path stroke-dashoffset animation */
+  .cord-shadow{position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none}
+
+  /* light beam */
+  .beam{
+    position:absolute;left:50%;top:130px;transform:translateX(-50%);width:240px;height:220px;border-radius:80%/50%;
+    pointer-events:none;opacity:0;filter:blur(8px);mix-blend-mode:screen;
+    background: radial-gradient(ellipse at center, rgba(255,61,168,0.35) 0%, rgba(255,61,168,0.12) 30%, rgba(0,0,0,0) 70%);
+    transition:opacity .35s ease, transform .45s cubic-bezier(.2,.9,.2,1);
+    transform-origin:top center;
+  }
+  .beam.on{opacity:1;transform:translateX(-50%) scaleY(1.05)}
+
+  /* face elements control */
+  .eyes{transition:transform .26s ease, opacity .26s;}
+  .mouth{transition:transform .26s ease, opacity .26s;transform-origin:center}
+
+  /* right: login card */
+  .login {
+    width:360px;padding:26px;border-radius:14px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    box-shadow: 0 10px 40px rgba(2,3,5,0.6);
+    border:1px solid rgba(255,255,255,0.03);
+    position:relative;overflow:visible;
+    transform:translateY(12px);opacity:0;transition:all .45s cubic-bezier(.2,.9,.2,1);
+  }
+  .login.on{box-shadow:0 0 40px 6px rgba(255,61,168,0.14), 0 10px 60px rgba(2,3,5,0.6);border:1px solid rgba(255,61,168,0.18);opacity:1;transform:translateY(0)}
+  .login h1{text-align:center;margin:6px 0 14px;font-size:28px;color:var(--pink);text-shadow:0 6px 22px rgba(255,61,168,0.12);letter-spacing:0.4px}
+  .login p{font-size:13px;opacity:.8;text-align:center;margin:0 0 16px}
+  .field{margin-bottom:12px}
+  .field input{
+    width:100%;padding:12px;border-radius:10px;background:transparent;border:1px solid rgba(255,255,255,0.06);color:#fff;font-size:14px;outline:none;
+    transition:box-shadow .18s, border .18s;
+  }
+  .field input:focus{box-shadow:0 0 0 6px var(--pink-soft);border-color:rgba(255,61,168,0.6)}
+  .btn{
+    display:block;margin-top:6px;width:100%;padding:12px;border-radius:10px;border:none;background:linear-gradient(180deg,var(--pink),#ff7abd);color:#12020a;font-weight:800;cursor:pointer;
+    box-shadow:0 10px 30px rgba(255,61,168,0.12);
+  }
+  .login small{display:block;text-align:center;margin-top:10px;color:#bdbdbd;opacity:.9}
+
+  /* subtle shine on shade when on */
+  .shade-gloss{transition:fill .45s ease}
+
+  /* small base drop shadow when on */
+  .base-on{filter:drop-shadow(0 20px 26px rgba(255,61,168,0.06))}
+
+  /* knob hint pulse */
+  .cord-knob.hint{animation:knobPulse 1.6s ease-in-out infinite}
+  @keyframes knobPulse{
+    0%{transform:translateX(-50%) translateY(0) scale(1)}
+    50%{transform:translateX(-50%) translateY(6px) scale(1.02)}
+    100%{transform:translateX(-50%) translateY(0) scale(1)}
+  }
+
+  /* micro animation when lamp toggles */
+  .lamp-on .eyes{transform:translateY(-6px);opacity:0}
+  .lamp-on .eye-open{opacity:1;transform:scale(1)}
+  .lamp-on .mouth{opacity:1;transform:translateY(0) scale(1)}
+  .eye-open{opacity:0;transform:scale(.9) translateY(6px)}
+  .mouth{opacity:0;transform:translateY(6px) scale(.9)}
+  .lamp-on svg{transform:translateY(-6px)}
+
+  /* nice rounded neon border behind login */
+  .glow-frame{
+    position:absolute;inset:-8px;border-radius:18px;pointer-events:none;z-index:-1;opacity:0;transition:opacity .35s;
+    box-shadow:0 0 0 6px rgba(255,61,168,0.06), 0 0 40px 12px rgba(255,61,168,0.06);
+    border:1px solid rgba(255,61,168,0.15);
+  }
+  .glow-frame.on{opacity:1;filter:blur(0.4px);}
+
+  /* helper text */
+  .hint-txt{position:absolute;left:14px;bottom:10px;font-size:12px;color:#9aa3a9;opacity:.9}
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="lamp-area">
+      <div class="lamp-wrapper" id="lampRoot">
+        <!-- beam (under the lamp) -->
+        <div class="beam" id="beam"></div>
+
+        <!-- SVG lamp: shade, stem, base, face elements -->
+        <svg viewBox="0 0 220 300" xmlns="http://www.w3.org/2000/svg" id="lampSvg">
+          <!-- shade shadow behind -->
+          <ellipse cx="110" cy="90" rx="88" ry="52" fill="#0b0d0f" opacity="0.6"></ellipse>
+
+          <!-- shade (top) -->
+          <g id="shadeGroup">
+            <path id="shade" d="M26 62 C42 12 178 12 194 62 L174 120 C154 142 66 142 46 120 Z"
+              fill="url(#shadeGrad)" stroke="rgba(0,0,0,0.12)" stroke-width="0.5" />
+            <!-- inner bottom rim -->
+            <ellipse cx="110" cy="118" rx="56" ry="18" fill="#0b0d0f" opacity="0.12"></ellipse>
+          </g>
+
+          <defs>
+            <linearGradient id="shadeGrad" x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stop-color="#2f3338"/>
+              <stop offset="1" stop-color="#1f2226"/>
+            </linearGradient>
+            <linearGradient id="shadeGradOn" x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stop-color="#ffd9ee"/>
+              <stop offset="1" stop-color="#ffb7da"/>
+            </linearGradient>
+            <linearGradient id="stemGrad" x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stop-color="#e6e9ec"/>
+              <stop offset="1" stop-color="#bfc7cc"/>
+            </linearGradient>
+          </defs>
+
+          <!-- face area (we'll control eyes/mouth) -->
+          <g id="faceG" transform="translate(0,6)">
+            <!-- eyes closed (arcs) -->
+            <g class="eyes" id="eyesClosed">
+              <path d="M72 90 q8 6 16 0" stroke="#0b0f11" stroke-width="3" fill="none" stroke-linecap="round" />
+              <path d="M132 90 q8 6 16 0" stroke="#0b0f11" stroke-width="3" fill="none" stroke-linecap="round" />
+            </g>
+
+            <!-- eyes open (circles) -->
+            <g class="eye-open" id="eyesOpen" transform="translate(0,0)">
+              <circle cx="80" cy="84" r="6" fill="#091014"/>
+              <circle cx="140" cy="84" r="6" fill="#091014"/>
+            </g>
+
+            <!-- mouth -->
+            <g class="mouth" id="mouthG" transform="translate(0,0)">
+              <path d="M94 106 q12 14 32 0" fill="none" stroke="#081014" stroke-width="4" stroke-linecap="round"/>
+              <path d="M106 106 q8 10 16 0" fill="#ff668f" stroke="none" opacity="0.95"/>
+            </g>
+          </g>
+
+          <!-- stem -->
+          <rect x="102" y="128" width="16" height="96" fill="url(#stemGrad)" rx="6" id="stem"/>
+
+          <!-- base -->
+          <ellipse cx="110" cy="244" rx="54" ry="18" fill="#d7dbe0" id="base" />
+
+          <!-- small inner base top -->
+          <ellipse cx="110" cy="238" rx="30" ry="8" fill="#f6f8fa" opacity="0.8" />
+
+        </svg>
+
+        <!-- cord knob (html element to drag) -->
+        <div class="cord-knob hint" id="knob" aria-label="سحب الحبل لتشغيل المصباح" title="اسحب الحبل">
+          <!-- small inner dot -->
+          <div style="width:8px;height:8px;border-radius:50%;background:#fff;opacity:.95"></div>
+        </div>
+
+        <!-- overlay svg for cord path (we animate stroke length on pull) -->
+        <svg class="cord-shadow" viewBox="0 0 520 420" preserveAspectRatio="none" id="cordSvg">
+          <path id="cordPath" d="" fill="none" stroke="#b8b8b8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+        </svg>
+
+      </div>
+    </div>
+
+    <!-- right: login -->
+    <div style="position:relative;">
+      <div class="login" id="loginCard" aria-hidden="true">
+        <div class="glow-frame" id="glowFrame"></div>
+        <h1>Welcome Back</h1>
+         <!-- <p style="margin-bottom:12px">أدخل بياناتك لتواصل رحلتك المضيئة ✨</p> -->
+        <div class="field"><input id="user" placeholder="Username" /></div>
+        <div class="field"><input id="pass" type="password" placeholder=" Enter your password" /></div>
+        <button class="btn" id="loginBtn">Login</button>
+        <small>Forgot Password?</small>
+       <!--<div class="hint-txt">اسحب الحبل لتشغيل / إطفاء</div> -->
+      </div>
+    </div>
+  </div>
+
+<script>
+/* Script: handle pull-to-toggle + animations */
+
+const knob = document.getElementById('knob');
+const cordPath = document.getElementById('cordPath');
+const cordSvg = document.getElementById('cordSvg');
+const lampRoot = document.getElementById('lampRoot');
+const beam = document.getElementById('beam');
+const shade = document.getElementById('shade');
+const shadeGrad = document.getElementById('shadeGrad');
+const shadeGradOn = document.getElementById('shadeGradOn');
+const mouthG = document.getElementById('mouthG');
+const eyesClosed = document.getElementById('eyesClosed');
+const eyesOpen = document.getElementById('eyesOpen');
+const base = document.getElementById('base');
+const loginCard = document.getElementById('loginCard');
+const glowFrame = document.getElementById('glowFrame');
+
+let isOn = false;
+
+// compute coordinates relative to page
+function pos(el){
+  const r = el.getBoundingClientRect();
+  return {x: r.left + r.width/2, y: r.top + r.height/2, rect: r};
+}
+
+// initial knob position (anchored point)
+const lampRect = lampRoot.getBoundingClientRect();
+const knobStart = { x: knob.offsetLeft, y: knob.offsetTop }; // relative to lampRoot
+const knobLimit = 120; // max pixels it can be pulled down
+let dragging = false;
+let startY = 0;
+let currentY = 0;
+
+// build a dynamic cord path function (from shade bottom center to knob center)
+function updateCordPath(knobX, knobY){
+  // shade bottom connector location in page coords
+  const svgRect = document.getElementById('lampSvg').getBoundingClientRect();
+  // anchor point near bottom center of shade (approx)
+  const anchorX = svgRect.left + svgRect.width*0.62; // slight right offset for where cord attaches visually
+  const anchorY = svgRect.top + svgRect.height*0.44;
+  // convert to cordSvg local coords (since cordSvg uses full overlay)
+  const overlayRect = cordSvg.getBoundingClientRect();
+  const ax = anchorX - overlayRect.left;
+  const ay = anchorY - overlayRect.top;
+  const kx = knobX - overlayRect.left + 10; // +10 adjust to knob center
+  const ky = knobY - overlayRect.top + 10;
+  // cubic bezier control points to make a nice curve
+  const cx1 = ax + 10;
+  const cy1 = ay + 40;
+  const cx2 = kx - 10;
+  const cy2 = ky - 40;
+  const d = `M ${ax} ${ay} C ${cx1} ${cy1} ${cx2} ${cy2} ${kx} ${ky}`;
+  cordPath.setAttribute('d', d);
+  // stroke-dasharray to create a "pull" effect
+  const pathLen = cordPath.getTotalLength ? cordPath.getTotalLength() : 200;
+  cordPath.style.strokeDasharray = pathLen;
+  // dashoffset inversely to pull amount -> more pulled => dashoffset 0 (solid)
+  const pullFactor = Math.max(0, Math.min(1, (ky - ay) / (knobLimit + 20)));
+  cordPath.style.strokeDashoffset = Math.round((1 - pullFactor) * pathLen);
+}
+
+// place knob initially (absolute)
+function setKnobPos(y){
+  knob.style.top = `${y}px`;
+  // update cord path using knob absolute page coords
+  const knobRect = knob.getBoundingClientRect();
+  updateCordPath(knobRect.left, knobRect.top);
+}
+
+// initialize
+(function init(){
+  // position knob near shade (start)
+  const initTop = knobStart.y;
+  setKnobPos(initTop);
+  // subtle hint pulse
+  setTimeout(()=>knob.classList.remove('hint'), 3000);
+})();
+
+// pointer handlers to support mouse + touch
+function onPointerDown(e){
+  e.preventDefault();
+  dragging = true;
+  startY = (e.touches? e.touches[0].clientY : e.clientY);
+  knob.classList.remove('hint');
+  knob.setPointerCapture && knob.setPointerCapture(e.pointerId);
+}
+function onPointerMove(e){
+  if(!dragging) return;
+  const y = (e.touches? e.touches[0].clientY : e.clientY);
+  const dy = y - startY;
+  const desired = Math.max(0, Math.min(knobLimit, knobStart.y + dy));
+  setKnobPos(desired);
+  currentY = desired;
+}
+function onPointerUp(e){
+  if(!dragging) return;
+  dragging = false;
+  // if pulled beyond threshold -> toggle ON if currently off; if already on and pulled again beyond threshold -> turn off
+  const threshold = knobLimit * 0.48;
+  if(currentY > threshold){
+    // trigger toggle
+    toggleLamp(!isOn);
+    // animate knob return to slightly below start then to start
+    animateKnobReturn();
+  } else {
+    // snap back smoothly
+    animateKnobReturn();
+  }
+}
+
+function animateKnobReturn(){
+  const from = currentY;
+  const to = knobStart.y;
+  const dur = 320;
+  const start = performance.now();
+  function frame(t){
+    let p = Math.min(1, (t - start)/dur);
+    p = 1 - Math.pow(1-p, 3);
+    const y = from + (to - from) * p;
+    setKnobPos(y);
+    if(p < 1) requestAnimationFrame(frame);
+    else currentY = to;
+  }
+  requestAnimationFrame(frame);
+}
+
+// click (tap) on knob toggles as well (for desktop users)
+knob.addEventListener('click', (e)=>{
+  // if user clicked (not dragged) -> toggle
+  if(!dragging){
+    toggleLamp(!isOn);
+  }
+});
+
+// support touch/mouse
+knob.addEventListener('mousedown', onPointerDown);
+window.addEventListener('mousemove', onPointerMove);
+window.addEventListener('mouseup', onPointerUp);
+
+knob.addEventListener('touchstart', onPointerDown, {passive:false});
+window.addEventListener('touchmove', onPointerMove, {passive:false});
+window.addEventListener('touchend', onPointerUp);
+
+// update cord path on resize/scroll
+window.addEventListener('resize', ()=> setKnobPos(knobStart.y));
+window.addEventListener('scroll', ()=> setKnobPos(knobStart.y));
+
+// toggle function
+function toggleLamp(state){
+  isOn = !!state;
+  const lampSvg = document.getElementById('lampSvg');
+  if(isOn){
+    // shade gradient -> on
+    document.querySelector('#shade').setAttribute('fill','url(#shadeGradOn)');
+    beam.classList.add('on');
+    lampRoot.classList.add('lamp-on');
+    // show open eyes & mouth
+    eyesClosed.style.opacity = 0;
+    eyesOpen.style.opacity = 1;
+    mouthG.style.opacity = 1;
+    // base glow
+    base.classList.add('base-on');
+    // show login
+    loginCard.classList.add('on');
+    glowFrame.classList.add('on');
+    loginCard.setAttribute('aria-hidden','false');
+    // small pop effect on svg
+    lampSvg.style.transition='transform .25s ease';
+    lampSvg.style.transform='translateY(-6px)';
+    setTimeout(()=>lampSvg.style.transform='translateY(0)',260);
+  } else {
+    document.querySelector('#shade').setAttribute('fill','url(#shadeGrad)');
+    beam.classList.remove('on');
+    lampRoot.classList.remove('lamp-on');
+    eyesClosed.style.opacity = 1;
+    eyesOpen.style.opacity = 0;
+    mouthG.style.opacity = 0;
+    base.classList.remove('base-on');
+    loginCard.classList.remove('on');
+    glowFrame.classList.remove('on');
+  }
+}
+
+// small visual update for initial state
+eyesOpen.style.opacity = 0;
+mouthG.style.opacity = 0;
+
+// initial cord path update frame loop (keeps path correct while knob animates)
+let raf;
+function cordLoop(){
+  const knobRect = knob.getBoundingClientRect();
+  updateCordPath(knobRect.left, knobRect.top);
+  raf = requestAnimationFrame(cordLoop);
+}
+cordLoop();
+
+// login button simple feedback
+document.getElementById('loginBtn').addEventListener('click',(e)=>{
+  e.preventDefault();
+  const b = e.currentTarget;
+  b.animate([{transform:'scale(1)'},{transform:'scale(.98)'},{transform:'scale(1)'}],{duration:260});
+  // tiny spark - flash beam
+  beam.classList.add('on');
+  setTimeout(()=>{ if(!isOn) beam.classList.remove('on') },300);
+});
+
+</script>
+</body>
+</html>
